@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tidewind Courier — Archipelago Flight</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0a1c2c;font-family:Georgia,'Times New Roman',serif;color:#f4ead2}
+  #gl,#hud{position:fixed;inset:0;width:100%;height:100%;display:block}
+  #hud{pointer-events:none}
+  .panel{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 35%,rgba(10,40,60,.18),rgba(4,16,28,.72));z-index:5}
+  .card{max-width:920px;width:min(94vw,920px);max-height:94vh;overflow:auto;background:linear-gradient(160deg,rgba(16,44,64,.94),rgba(10,28,44,.96));border:1px solid #c9a45c;border-radius:14px;padding:22px 28px;box-shadow:0 24px 70px rgba(0,0,0,.55)}
+  h1{margin:0;font-size:44px;letter-spacing:2px;color:#ffd98a;text-shadow:0 2px 0 #7a4d16}
+  h2{margin:14px 0 8px;font-size:19px;color:#ffd98a;letter-spacing:1px}
+  .sub{margin:4px 0 12px;font-style:italic;color:#bcd6e4}
+  .missions{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+  button{font-family:inherit;cursor:pointer}
+  .mission{text-align:left;background:rgba(255,244,214,.07);border:1px solid rgba(201,164,92,.55);border-radius:10px;color:#f4ead2;padding:11px 13px;transition:.15s}
+  .mission:hover,.mission.sel{background:rgba(255,190,90,.18);border-color:#ffd98a;transform:translateY(-1px)}
+  .mission b{display:block;font-size:16px;color:#ffe3a3}
+  .mission span{display:block;font-size:13px;line-height:1.35;color:#cfe2ec;margin-top:3px}
+  .mission em{display:block;font-style:normal;font-size:12px;color:#9fd8a8;margin-top:5px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+  .big{background:linear-gradient(180deg,#e8a33d,#b96f16);border:1px solid #ffe3a3;color:#fff8e6;font-size:19px;font-weight:bold;padding:12px 30px;border-radius:10px;letter-spacing:1px}
+  .big:hover{filter:brightness(1.12)}
+  .ghost{background:transparent;border:1px solid #7fa3b8;color:#cfe2ec;padding:10px 16px;border-radius:9px;font-size:14px}
+  .ghost:hover{border-color:#ffd98a;color:#ffe3a3}
+  .shop{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+  .shop button{text-align:left;background:rgba(120,190,230,.08);border:1px solid rgba(127,163,184,.5);border-radius:9px;color:#e8f2f8;padding:9px 11px;font-size:13px;line-height:1.35}
+  .shop button:disabled{opacity:.45;cursor:default}
+  .shop b{color:#aee3ff}
+  .keys{font-size:13px;line-height:1.65;color:#cfe2ec}
+  .keys b{color:#ffd98a;background:rgba(255,217,138,.12);border:1px solid rgba(255,217,138,.4);border-radius:4px;padding:0 5px;font-family:ui-monospace,monospace;font-size:12px}
+  #toast{position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:6;font-size:26px;font-weight:bold;color:#ffe3a3;text-shadow:0 2px 8px #000;opacity:0;transition:opacity .3s;pointer-events:none;text-align:center}
+  .hidden{display:none!important}
+  .stat{font-size:14px;color:#bcd6e4}.stat b{color:#ffd98a}
+  #log{font-size:12.5px;color:#9fbccc;line-height:1.5;max-height:74px;overflow:auto}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="hud"></canvas>
+<div id="toast"></div>
+
+<div class="panel" id="title">
+  <div class="card">
+    <h1>TIDEWIND COURIER</h1>
+    <p class="sub">One stubborn seaplane-prop, five island strips, and every odd job the archipelago can radio in. Fly the sorties, mind your fuel and your flare, and bring her home in one piece.</p>
+    <div class="stat" id="career"></div>
+    <h2>Choose a sortie</h2>
+    <div class="missions" id="missions"></div>
+    <div class="row">
+      <button class="big" id="fly">✈ &nbsp;TAKE OFF</button>
+      <button class="ghost" id="howBtn">How to fly</button>
+      <button class="ghost" id="soundBtn">Sound: on</button>
+      <span class="stat" id="bestLine"></span>
+    </div>
+    <div id="how" class="keys hidden">
+      <p><b>↑</b><b>↓</b> pitch &nbsp;<b>←</b><b>→</b> bank &nbsp;<b>A</b>/<b>D</b> rudder &nbsp;<b>Shift</b>/<b>Ctrl</b> or <b>W</b>/<b>S</b> throttle &nbsp;<b>1–0</b> set throttle</p>
+      <p><b>G</b> gear &nbsp;<b>F</b> flaps &nbsp;<b>B</b> wheel brakes &nbsp;<b>Space</b> drop cargo / water &nbsp;<b>C</b> camera (chase · cockpit · wing) &nbsp;<b>Mouse drag</b> look around &nbsp;<b>Mouse steer</b> hold right button</p>
+      <p><b>P</b> pause &nbsp;<b>H</b> help &nbsp;<b>M</b> mute &nbsp;<b>R</b> restart sortie &nbsp;<b>Esc</b> back to hangar</p>
+      <p>Stall warning means nose down and add power. Land slow, aligned, gear down, gentle sink — every touchdown is graded. Water, cliffs and rooftops are unforgiving; grass is merely rude.</p>
+    </div>
+    <h2>Hangar refits <span class="stat">(earned credits, kept between sorties)</span></h2>
+    <div class="shop" id="shop"></div>
+    <h2>Career log</h2>
+    <div id="log"></div>
+  </div>
+</div>
+
+<div class="panel hidden" id="debrief">
+  <div class="card" style="max-width:620px;text-align:center">
+    <h1 id="debTitle" style="font-size:34px">Sortie complete</h1>
+    <p class="sub" id="debBody"></p>
+    <div class="stat" id="debStats" style="line-height:1.8"></div>
+    <div class="row" style="justify-content:center">
+      <button class="big" id="againBtn">FLY AGAIN</button>
+      <button class="ghost" id="hangarBtn">Hangar</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
